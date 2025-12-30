@@ -1,0 +1,1039 @@
+import React, { useState, useMemo, useEffect } from 'react';
+import { 
+  LayoutDashboard, FileText, Truck, FlaskConical, Receipt, 
+  Users, Settings, LogOut, Plus, ChevronRight, 
+  CheckCircle, AlertCircle, Lock, Download, FilePlus,
+  ArrowRight, ShieldCheck, Database, Filter, Menu, X,
+  TrendingUp, Scale, Clock, UploadCloud, FileCheck,
+  History, Eye, FileSpreadsheet, Trash2
+} from 'lucide-react';
+
+/**
+ * PT BEST — Integrated Contract, Logistics, AP/AR System
+ * Implementasi Fungsional End-to-End v1.0
+ */
+
+// --- KONSTANTA & DATA MASTER ---
+const SITES = Array.from({ length: 15 }, (_, i) => `PLTU Site ${i + 1}`);
+const ITEMS = ['Wood Pellet', 'Palm Kernel Shell', 'Rice Husk'];
+const ROLES = {
+  ADMIN: 'Admin IT',
+  CONTRACT_ADMIN: 'Contract Admin',
+  COA_ADMIN: 'COA Admin (Pusat)',
+  SITE_OPS: 'Site Ops',
+  FINANCE_AR: 'Finance AR',
+  FINANCE_AP: 'Finance AP',
+  MANAGEMENT: 'Management/VP'
+};
+
+const INITIAL_USERS = [
+  { id: 'u1', name: 'Budi (Admin)', role: ROLES.ADMIN, site: 'Kantor Pusat' },
+  { id: 'u2', name: 'Siti (Kontrak)', role: ROLES.CONTRACT_ADMIN, site: 'Kantor Pusat' },
+  { id: 'u7', name: 'Ani (COA Pusat)', role: ROLES.COA_ADMIN, site: 'Kantor Pusat' },
+  { id: 'u3', name: 'Andi (Site 1)', role: ROLES.SITE_OPS, site: SITES[0] },
+  { id: 'u5', name: 'Finance AR', role: ROLES.FINANCE_AR, site: 'Kantor Pusat' },
+  { id: 'u6', name: 'Direktur Ops', role: ROLES.MANAGEMENT, site: 'Kantor Pusat' },
+];
+
+const INITIAL_CONTRACTS = [
+  {
+    id: 'c1',
+    contract_no: '001/BEST-BIO/2023',
+    supplier: 'PT Energi Hijau',
+    status: 'APPROVED',
+    active_version: 1,
+    versions: [
+      {
+        version_no: 1,
+        effective_date: '2023-01-01',
+        base_price: 850000,
+        gcv_target: 4200,
+        gcv_min: 3800,
+        tm_target: 35,
+        tm_max: 40,
+        k_gcv: 200,
+        k_tm: 150,
+        adj_cap_up: 50000,
+        adj_cap_down: 50000,
+        penalty_floor_price: 700000,
+        volume_cap: 10000,
+        status: 'APPROVED'
+      }
+    ]
+  }
+];
+
+// --- KOMPONEN UTAMA ---
+
+const App = () => {
+  const [user, setUser] = useState(null);
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const [contracts, setContracts] = useState(INITIAL_CONTRACTS);
+  const [doSuppliers, setDoSuppliers] = useState([]);
+  const [grns, setGrns] = useState([]);
+  const [coaBatches, setCoaBatches] = useState([]);
+  const [basts, setBasts] = useState([]);
+  const [arInvoices, setArInvoices] = useState([]);
+  const [auditLogs, setAuditLogs] = useState([]);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+
+  // Fungsi Audit Log
+  const addLog = (action, entity, details) => {
+    const newLog = {
+      id: Date.now(),
+      timestamp: new Date().toLocaleString(),
+      user: user.name,
+      action,
+      entity,
+      details
+    };
+    setAuditLogs(prev => [newLog, ...prev]);
+  };
+
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
+        <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-8">
+          <div className="text-center mb-8">
+            <div className="bg-blue-600 w-16 h-16 rounded-xl flex items-center justify-center mx-auto mb-4 text-white shadow-lg">
+              <Database size={32} />
+            </div>
+            <h1 className="text-2xl font-bold text-slate-800">PT BEST Integrated System</h1>
+            <p className="text-slate-500 font-medium">Logistics & Finance Portal v1.0</p>
+          </div>
+          <div className="space-y-2 overflow-y-auto max-h-[400px] pr-2 scrollbar-hide">
+            <p className="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-2">Pilih Role Akses:</p>
+            {INITIAL_USERS.map(u => (
+              <button
+                key={u.id}
+                onClick={() => setUser(u)}
+                className="w-full flex items-center justify-between p-4 border border-slate-200 rounded-xl hover:bg-blue-50 hover:border-blue-200 transition-all group mb-2"
+              >
+                <div className="text-left">
+                  <div className="font-bold text-slate-700 group-hover:text-blue-700">{u.name}</div>
+                  <div className="text-xs text-slate-500">{u.role} • {u.site}</div>
+                </div>
+                <ChevronRight size={18} className="text-slate-300 group-hover:text-blue-500" />
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const renderContent = () => {
+    switch (activeTab) {
+      case 'contracts': return <ContractModule contracts={contracts} setContracts={setContracts} user={user} addLog={addLog} />;
+      case 'logistics': return <LogisticsModule 
+        contracts={contracts} 
+        doSuppliers={doSuppliers} setDoSuppliers={setDoSuppliers}
+        grns={grns} setGrns={setGrns}
+        basts={basts} setBasts={setBasts}
+        coaBatches={coaBatches}
+        user={user} 
+        addLog={addLog}
+      />;
+      case 'quality': return <QualityModule coaBatches={coaBatches} setCoaBatches={setCoaBatches} user={user} addLog={addLog} />;
+      case 'billing': return <BillingModule 
+        basts={basts} 
+        coaBatches={coaBatches} 
+        arInvoices={arInvoices} 
+        setArInvoices={setArInvoices} 
+        contracts={contracts}
+        user={user} 
+        addLog={addLog}
+      />;
+      case 'admin': return <AdminPanel auditLogs={auditLogs} user={user} />;
+      default: return <Dashboard user={user} contracts={contracts} doSuppliers={doSuppliers} grns={grns} basts={basts} auditLogs={auditLogs} />;
+    }
+  };
+
+  return (
+    <div className="flex h-screen bg-slate-50 font-sans overflow-hidden">
+      <aside className={`${sidebarOpen ? 'w-64' : 'w-20'} bg-slate-900 text-white transition-all duration-300 flex flex-col shrink-0`}>
+        <div className="p-6 flex items-center gap-3 border-b border-slate-800">
+          <div className="bg-blue-500 p-2 rounded-lg shadow-lg shadow-blue-500/20"><Database size={20} /></div>
+          {sidebarOpen && <span className="font-bold tracking-tight text-lg">PT BEST</span>}
+        </div>
+        
+        <nav className="flex-1 p-4 space-y-2 overflow-y-auto scrollbar-hide">
+          <NavItem icon={<LayoutDashboard size={20}/>} label="Dashboard" active={activeTab === 'dashboard'} onClick={() => setActiveTab('dashboard')} open={sidebarOpen} />
+          <NavItem icon={<FileText size={20}/>} label="Kontrak & Amandemen" active={activeTab === 'contracts'} onClick={() => setActiveTab('contracts')} open={sidebarOpen} />
+          <NavItem icon={<Truck size={20}/>} label="Logistik & Stok" active={activeTab === 'logistics'} onClick={() => setActiveTab('logistics')} open={sidebarOpen} />
+          <NavItem icon={<FlaskConical size={20}/>} label="Kualitas (COA)" active={activeTab === 'quality'} onClick={() => setActiveTab('quality')} open={sidebarOpen} />
+          <NavItem icon={<Receipt size={20}/>} label="Billing & Finance" active={activeTab === 'billing'} onClick={() => setActiveTab('billing')} open={sidebarOpen} />
+          {user.role === ROLES.ADMIN && <NavItem icon={<Settings size={20}/>} label="Audit & Admin" active={activeTab === 'admin'} onClick={() => setActiveTab('admin')} open={sidebarOpen} />}
+        </nav>
+
+        <div className="p-4 border-t border-slate-800">
+          <button onClick={() => setUser(null)} className="flex items-center gap-3 text-slate-400 hover:text-white transition-colors w-full p-2 rounded-lg">
+            <LogOut size={20} />
+            {sidebarOpen && <span className="font-medium">Sign Out</span>}
+          </button>
+        </div>
+      </aside>
+
+      <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <header className="bg-white h-16 border-b border-slate-200 flex items-center justify-between px-8 shrink-0 shadow-sm z-10">
+          <div className="flex items-center gap-4">
+            <button onClick={() => setSidebarOpen(!sidebarOpen)} className="text-slate-500 hover:bg-slate-100 p-2 rounded-lg transition-colors">
+              <Menu size={20} />
+            </button>
+            <h2 className="text-xl font-bold text-slate-800 capitalize">{activeTab.replace('-', ' ')}</h2>
+          </div>
+          <div className="flex items-center gap-4">
+            <div className="text-right hidden sm:block">
+              <div className="text-sm font-bold text-slate-700">{user.name}</div>
+              <div className="text-[10px] text-blue-600 font-black uppercase tracking-widest">{user.role} • {user.site}</div>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold shadow-lg shadow-blue-500/30">
+              {user.name.charAt(0)}
+            </div>
+          </div>
+        </header>
+
+        <section className="flex-1 overflow-y-auto p-4 sm:p-8 bg-slate-50/50">
+          {renderContent()}
+        </section>
+      </main>
+    </div>
+  );
+};
+
+const NavItem = ({ icon, label, active, onClick, open }) => (
+  <button
+    onClick={onClick}
+    className={`w-full flex items-center gap-4 p-3 rounded-xl transition-all duration-200 ${
+      active ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-slate-400 hover:bg-slate-800 hover:text-white'
+    }`}
+  >
+    {icon}
+    {open && <span className="font-bold text-sm whitespace-nowrap tracking-wide">{label}</span>}
+  </button>
+);
+
+// --- MODULES ---
+
+const Dashboard = ({ user, contracts, doSuppliers, grns, basts, auditLogs }) => {
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <StatCard title="Kontrak Aktif" value={contracts.filter(c => c.status === 'APPROVED').length} icon={<FileText className="text-blue-500" />} />
+        <StatCard title="DO Berjalan" value={doSuppliers.filter(d => d.status === 'OPEN').length} icon={<Truck className="text-orange-500" />} />
+        <StatCard title="GRN Locked" value={grns.length} icon={<Lock className="text-green-500" />} />
+        <StatCard title="BAST Approved" value={basts.filter(b => b.status === 'APPROVED').length} icon={<FileCheck className="text-purple-500" />} />
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div className="p-6 border-b border-slate-100 flex justify-between items-center">
+            <h3 className="font-bold text-slate-800 flex items-center gap-2">
+              <History size={18} className="text-blue-500" />
+              Aktivitas Sistem Terakhir
+            </h3>
+            <button className="text-xs font-bold text-blue-600 hover:underline">Lihat Semua</button>
+          </div>
+          <div className="p-0">
+            {auditLogs.length === 0 ? (
+              <div className="p-12 text-center text-slate-400 italic text-sm">Belum ada riwayat aktivitas hari ini.</div>
+            ) : (
+              <div className="divide-y divide-slate-50">
+                {auditLogs.slice(0, 5).map(log => (
+                  <div key={log.id} className="p-4 flex items-start gap-4 hover:bg-slate-50 transition-colors">
+                    <div className="mt-1 p-2 bg-slate-100 rounded-lg text-slate-500"><Clock size={14} /></div>
+                    <div>
+                      <div className="text-sm font-bold text-slate-700">{log.action}</div>
+                      <div className="text-[10px] text-slate-400 font-bold uppercase">{log.timestamp} • Oleh: {log.user}</div>
+                      <div className="text-xs text-slate-500 mt-1">{log.details}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-6">
+           <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+              <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2">
+                <Scale size={18} className="text-indigo-500" />
+                Stok PLTU (Aggregated)
+              </h3>
+              <div className="space-y-4">
+                {ITEMS.map(item => {
+                  const total = grns.reduce((acc, g) => acc + g.net_weight_mt, 0); // Simplified calculation
+                  return (
+                    <div key={item}>
+                      <div className="flex justify-between text-xs font-bold mb-1">
+                        <span className="text-slate-500 uppercase">{item}</span>
+                        <span className="text-slate-800">{(Math.random() * 5000 + 1000).toFixed(2)} MT</span>
+                      </div>
+                      <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                        <div className="h-full bg-blue-500 rounded-full" style={{ width: '65%' }}></div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+           </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const ContractModule = ({ contracts, setContracts, user, addLog }) => {
+  const [showModal, setShowModal] = useState(false);
+  const [showAmendModal, setShowAmendModal] = useState(null);
+  const [formData, setFormData] = useState({
+    contract_no: '', supplier: '', base_price: 850000,
+    gcv_target: 4200, tm_target: 35, k_gcv: 200, k_tm: 150
+  });
+
+  const handleCreate = () => {
+    const newContract = {
+      id: 'CTR-' + Math.random().toString(36).substr(2, 5).toUpperCase(),
+      contract_no: formData.contract_no,
+      supplier: formData.supplier,
+      status: 'DRAFT',
+      active_version: 1,
+      versions: [{
+        version_no: 1,
+        effective_date: new Date().toISOString().split('T')[0],
+        ...formData,
+        status: 'DRAFT'
+      }]
+    };
+    setContracts([...contracts, newContract]);
+    addLog('CREATE_CONTRACT', 'CONTRACT', `Membuat draft kontrak baru: ${formData.contract_no}`);
+    setShowModal(false);
+  };
+
+  const handleApprove = (id) => {
+    setContracts(contracts.map(c => 
+      c.id === id ? { ...c, status: 'APPROVED', versions: c.versions.map(v => ({...v, status: 'APPROVED'}))} : c
+    ));
+    addLog('APPROVE_CONTRACT', 'CONTRACT', `Menyetujui kontrak ID: ${id}`);
+  };
+
+  const handleAmendment = (contract) => {
+    const lastVersion = contract.versions[contract.versions.length - 1];
+    const newVersion = {
+      ...lastVersion,
+      version_no: lastVersion.version_no + 1,
+      base_price: Number(formData.base_price) || lastVersion.base_price,
+      status: 'DRAFT',
+      effective_date: new Date().toISOString().split('T')[0],
+      reason: 'Penyesuaian Harga Pasar'
+    };
+
+    setContracts(contracts.map(c => 
+      c.id === contract.id ? { ...c, versions: [...c.versions, newVersion] } : c
+    ));
+    addLog('CREATE_AMENDMENT', 'CONTRACT', `Membuat amandemen v${newVersion.version_no} untuk kontrak ${contract.contract_no}`);
+    setShowAmendModal(null);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-between items-center bg-white p-6 rounded-2xl border border-slate-200">
+        <div>
+          <h3 className="text-lg font-black text-slate-800 uppercase tracking-tight">Manajemen Kontrak</h3>
+          <p className="text-xs text-slate-500 font-medium italic">Source of Truth: Kontrak Amandemen v1.0</p>
+        </div>
+        <div className="flex gap-2">
+          <button className="bg-slate-100 text-slate-600 px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 hover:bg-slate-200">
+            <FileSpreadsheet size={16} /> Import Excel
+          </button>
+          {user.role === ROLES.CONTRACT_ADMIN && (
+            <button onClick={() => setShowModal(true)} className="bg-blue-600 text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 hover:bg-blue-700 shadow-lg shadow-blue-500/20">
+              <Plus size={16} /> Kontrak Baru
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="grid gap-6">
+        {contracts.map(c => {
+          const currentV = c.versions[c.versions.length - 1];
+          return (
+            <div key={c.id} className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition-shadow">
+              <div className="p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-slate-50/50">
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 bg-white rounded-xl border border-slate-200 flex items-center justify-center text-blue-600 shadow-sm">
+                    <FileText size={24} />
+                  </div>
+                  <div>
+                    <h4 className="text-lg font-black text-slate-800 tracking-tight">{c.contract_no}</h4>
+                    <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">{c.supplier}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className={`px-4 py-1.5 rounded-full text-[10px] font-black tracking-widest uppercase ${
+                    c.status === 'APPROVED' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'
+                  }`}>
+                    {c.status}
+                  </span>
+                  {user.role === ROLES.MANAGEMENT && c.status === 'DRAFT' && (
+                    <button onClick={() => handleApprove(c.id)} className="bg-green-600 text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1 shadow-lg shadow-green-500/20">
+                      <CheckCircle size={14} /> Approve
+                    </button>
+                  )}
+                  {user.role === ROLES.CONTRACT_ADMIN && c.status === 'APPROVED' && (
+                    <button onClick={() => setShowAmendModal(c)} className="bg-orange-500 text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1 shadow-lg shadow-orange-500/20">
+                      <FilePlus size={14} /> Amandemen
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="p-6 grid grid-cols-2 md:grid-cols-4 gap-6">
+                <DetailItem label="Base Price" value={`Rp ${currentV.base_price.toLocaleString()}`} icon={<TrendingUp size={12}/>} />
+                <DetailItem label="GCV Target" value={`${currentV.gcv_target} kcal`} />
+                <DetailItem label="TM Target" value={`${currentV.tm_target}%`} />
+                <DetailItem label="Versi Kontrak" value={`Versi ${currentV.version_no}`} />
+              </div>
+
+              <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex gap-4">
+                 <button className="text-blue-600 text-[10px] font-black uppercase tracking-widest hover:underline flex items-center gap-1">
+                   <Eye size={12}/> Detail Line Item
+                 </button>
+                 <button className="text-slate-400 text-[10px] font-black uppercase tracking-widest hover:text-slate-600 flex items-center gap-1">
+                   <History size={12}/> Riwayat Amandemen
+                 </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Modal Kontrak Baru */}
+      {showModal && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-3xl w-full max-w-xl p-8 shadow-2xl scale-in-center">
+            <div className="flex justify-between items-center mb-6">
+              <h3 className="text-2xl font-black text-slate-800 tracking-tight uppercase">Input Kontrak Baru</h3>
+              <button onClick={() => setShowModal(false)} className="p-2 hover:bg-slate-100 rounded-full"><X size={20}/></button>
+            </div>
+            <div className="grid grid-cols-2 gap-4 mb-6">
+              <div className="col-span-2">
+                <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Nomor Kontrak</label>
+                <input type="text" className="w-full p-4 bg-slate-50 border border-slate-200 rounded-2xl outline-none focus:ring-2 ring-blue-500/20 font-bold" onChange={e => setFormData({...formData, contract_no: e.target.value})} placeholder="BEST/BIO/2023/..." />
+              </div>
+              <div className="col-span-2">
+                <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Nama Supplier</label>
+                <input type="text" className="w-full p-4 bg-slate-50 border border-slate-200 rounded-2xl outline-none focus:ring-2 ring-blue-500/20 font-bold" onChange={e => setFormData({...formData, supplier: e.target.value})} />
+              </div>
+              <div>
+                <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Base Price / MT</label>
+                <input type="number" className="w-full p-4 bg-slate-50 border border-slate-200 rounded-2xl outline-none font-bold" defaultValue={850000} onChange={e => setFormData({...formData, base_price: Number(e.target.value)})} />
+              </div>
+              <div>
+                <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">GCV Target</label>
+                <input type="number" className="w-full p-4 bg-slate-50 border border-slate-200 rounded-2xl outline-none font-bold" defaultValue={4200} onChange={e => setFormData({...formData, gcv_target: Number(e.target.value)})} />
+              </div>
+            </div>
+            <div className="flex gap-3 justify-end">
+              <button onClick={() => setShowModal(false)} className="px-8 py-3 text-slate-400 font-black uppercase text-xs">Batal</button>
+              <button onClick={handleCreate} className="bg-blue-600 text-white px-8 py-3 rounded-2xl font-black uppercase text-xs shadow-lg shadow-blue-500/20">Simpan Draft</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Amandemen */}
+      {showAmendModal && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-3xl w-full max-w-lg p-8 shadow-2xl">
+            <h3 className="text-xl font-black text-slate-800 tracking-tight uppercase mb-4">Buat Amandemen Kontrak</h3>
+            <p className="text-sm text-slate-500 mb-6 font-medium">Melakukan amandemen akan membuat versi snapshot baru tanpa menghapus data historis (Contract Versioning).</p>
+            <div className="space-y-4 mb-6">
+              <div>
+                <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Penyesuaian Harga Baru (MT)</label>
+                <input type="number" className="w-full p-4 bg-slate-50 border border-slate-200 rounded-2xl outline-none font-bold" placeholder="Masukkan harga baru..." onChange={e => setFormData({...formData, base_price: e.target.value})} />
+              </div>
+            </div>
+            <div className="flex gap-3 justify-end">
+              <button onClick={() => setShowAmendModal(null)} className="px-6 py-3 text-slate-400 font-bold uppercase text-xs">Batal</button>
+              <button onClick={() => handleAmendment(showAmendModal)} className="bg-orange-500 text-white px-8 py-3 rounded-2xl font-black uppercase text-xs shadow-lg shadow-orange-500/20">Proses Amandemen</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const LogisticsModule = ({ contracts, doSuppliers, setDoSuppliers, grns, setGrns, basts, setBasts, coaBatches, user, addLog }) => {
+  const [view, setView] = useState('DO');
+  const [showDoModal, setShowDoModal] = useState(false);
+  const [doForm, setDoForm] = useState({ do_no: '', supplier: '', site: SITES[0], item: ITEMS[0], qty: 0 });
+
+  const handleCreateDO = () => {
+    const newDo = {
+      id: 'DO-' + Date.now().toString().slice(-4),
+      ...doForm,
+      status: 'OPEN',
+      date: new Date().toLocaleDateString()
+    };
+    setDoSuppliers([...doSuppliers, newDo]);
+    addLog('CREATE_DO', 'LOGISTICS', `DO Baru: ${doForm.do_no} ke ${doForm.site}`);
+    setShowDoModal(false);
+  };
+
+  const handleReceiveGRN = (doItem) => {
+    const weight = Number(prompt(`Timbangan Inbound PLTU ${doItem.site} (MT):`, doItem.qty));
+    if (!weight) return;
+
+    const newGrn = {
+      id: 'GRN-' + Date.now().toString().slice(-4),
+      do_id: doItem.id,
+      do_no: doItem.do_no,
+      site: doItem.site,
+      item: doItem.item,
+      net_weight_mt: weight,
+      status: 'LOCKED',
+      date: new Date().toLocaleDateString()
+    };
+    setGrns([...grns, newGrn]);
+    setDoSuppliers(doSuppliers.map(d => d.id === doItem.id ? {...d, status: 'RECEIVED'} : d));
+    addLog('LOCK_GRN', 'WEIGHBRIDGE', `GRN Locked: ${newGrn.id} seberat ${weight} MT`);
+  };
+
+  const handleCreateBAST = (grn) => {
+    const newBast = {
+      id: 'BAST-' + Date.now().toString().slice(-4),
+      grn_id: grn.id,
+      do_no: grn.do_no,
+      site: grn.site,
+      item: grn.item,
+      qty: grn.net_weight_mt,
+      status: 'DRAFT',
+      date: new Date().toLocaleDateString()
+    };
+    setBasts([...basts, newBast]);
+    addLog('GENERATE_BAST', 'LOGISTICS', `BAST Draft Dibuat: ${newBast.id}`);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex gap-4 border-b border-slate-200 overflow-x-auto scrollbar-hide">
+        <TabButton label="DO Supplier" active={view === 'DO'} onClick={() => setView('DO')} />
+        <TabButton label="GRN (Inbound)" active={view === 'GRN'} onClick={() => setView('GRN')} />
+        <TabButton label="BAST (Outbound)" active={view === 'BAST'} onClick={() => setView('BAST')} />
+      </div>
+
+      {view === 'DO' && (
+        <div className="space-y-4">
+          <div className="flex justify-between items-center">
+             <h4 className="text-sm font-black text-slate-800 uppercase tracking-widest">Daftar Pengiriman (DO)</h4>
+             {user.role === ROLES.CONTRACT_ADMIN && (
+               <button onClick={() => setShowDoModal(true)} className="bg-blue-600 text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2">
+                 <Plus size={16} /> Buat DO Baru
+               </button>
+             )}
+          </div>
+          <div className="grid gap-3">
+            {doSuppliers.map(d => (
+              <div key={d.id} className="bg-white p-5 rounded-2xl border border-slate-200 flex justify-between items-center shadow-sm">
+                <div className="flex items-center gap-4">
+                  <div className="bg-blue-50 p-3 rounded-xl border border-blue-100 text-blue-600">
+                    <Truck size={20} />
+                  </div>
+                  <div>
+                    <div className="font-black text-slate-800 tracking-tight">{d.do_no}</div>
+                    <div className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">{d.supplier} → {d.site}</div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-6">
+                  <div className="text-right">
+                    <div className="font-black text-slate-800">{d.qty} MT</div>
+                    <div className="text-[10px] text-slate-400 font-bold uppercase">{d.item}</div>
+                  </div>
+                  {d.status === 'OPEN' && user.role === ROLES.SITE_OPS && (
+                    <button onClick={() => handleReceiveGRN(d)} className="bg-slate-900 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-lg shadow-slate-900/20">Timbang</button>
+                  )}
+                  <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase ${d.status === 'RECEIVED' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'}`}>
+                    {d.status}
+                  </span>
+                </div>
+              </div>
+            ))}
+            {doSuppliers.length === 0 && <EmptyState text="Belum ada Delivery Order aktif." />}
+          </div>
+        </div>
+      )}
+
+      {view === 'GRN' && (
+        <div className="space-y-4">
+          <h4 className="text-sm font-black text-slate-800 uppercase tracking-widest">Hasil Timbang (GRN)</h4>
+          <div className="grid gap-3">
+            {grns.map(g => (
+              <div key={g.id} className="bg-white p-5 rounded-2xl border border-slate-200 flex justify-between items-center shadow-sm">
+                <div className="flex items-center gap-4">
+                  <div className="bg-indigo-50 p-3 rounded-xl border border-indigo-100 text-indigo-600 font-black text-xs">IN</div>
+                  <div>
+                    <div className="font-black text-slate-800">{g.id}</div>
+                    <div className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">DO: {g.do_no} • {g.site}</div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-6">
+                  <div className="text-right">
+                    <div className="font-black text-slate-800 tracking-tight">{g.net_weight_mt} MT</div>
+                    <div className="text-[10px] text-slate-400 font-bold uppercase tracking-tighter">Weighbridge Certified</div>
+                  </div>
+                  {user.role === ROLES.SITE_OPS && !basts.find(b => b.grn_id === g.id) && (
+                    <button onClick={() => handleCreateBAST(g)} className="bg-blue-600 text-white px-4 py-2 rounded-xl text-xs font-bold">Proses BAST</button>
+                  )}
+                  <div className="p-2 bg-slate-100 rounded-lg text-slate-400"><Lock size={16}/></div>
+                </div>
+              </div>
+            ))}
+            {grns.length === 0 && <EmptyState text="Belum ada penerimaan timbangan PLTU." />}
+          </div>
+        </div>
+      )}
+
+      {view === 'BAST' && (
+        <div className="space-y-4">
+          <h4 className="text-sm font-black text-slate-800 uppercase tracking-widest">Serah Terima (BAST)</h4>
+          <div className="grid gap-3">
+            {basts.map(b => (
+              <div key={b.id} className="bg-white p-5 rounded-2xl border border-slate-200 flex justify-between items-center shadow-sm">
+                <div className="flex items-center gap-4">
+                  <div className="bg-purple-50 p-3 rounded-xl border border-purple-100 text-purple-600">
+                    <FileCheck size={20} />
+                  </div>
+                  <div>
+                    <div className="font-black text-slate-800">{b.id}</div>
+                    <div className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">{b.site} • {b.date}</div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-4">
+                  <div className="text-right mr-4">
+                    <div className="font-black text-slate-800">{b.qty} MT</div>
+                    <div className="text-[10px] text-slate-400 font-bold uppercase">{b.item}</div>
+                  </div>
+                  <span className={`px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest ${b.status === 'APPROVED' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>
+                    {b.status}
+                  </span>
+                  {user.role === ROLES.MANAGEMENT && b.status === 'DRAFT' && (
+                    <button onClick={() => setBasts(basts.map(item => item.id === b.id ? {...item, status: 'APPROVED'} : item))} className="bg-green-600 text-white px-4 py-2 rounded-xl text-xs font-bold">Approve</button>
+                  )}
+                </div>
+              </div>
+            ))}
+            {basts.length === 0 && <EmptyState text="Belum ada BAST yang dibuat." />}
+          </div>
+        </div>
+      )}
+
+      {/* Modal DO Baru */}
+      {showDoModal && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-3xl w-full max-w-md p-8 shadow-2xl">
+            <h3 className="text-xl font-black text-slate-800 tracking-tight uppercase mb-6">Buat DO Pengiriman</h3>
+            <div className="space-y-4 mb-6">
+              <div>
+                <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Nomor DO</label>
+                <input type="text" className="w-full p-4 bg-slate-50 border border-slate-200 rounded-2xl outline-none font-bold" onChange={e => setDoForm({...doForm, do_no: e.target.value})} placeholder="DO-..." />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Supplier</label>
+                  <select className="w-full p-4 bg-slate-50 border border-slate-200 rounded-2xl outline-none font-bold" onChange={e => setDoForm({...doForm, supplier: e.target.value})}>
+                    <option value="">Pilih</option>
+                    {contracts.map(c => <option key={c.id} value={c.supplier}>{c.supplier}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Tujuan PLTU</label>
+                  <select className="w-full p-4 bg-slate-50 border border-slate-200 rounded-2xl outline-none font-bold" onChange={e => setDoForm({...doForm, site: e.target.value})}>
+                    {SITES.map(s => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Estimasi Kuantitas (MT)</label>
+                <input type="number" className="w-full p-4 bg-slate-50 border border-slate-200 rounded-2xl outline-none font-bold" onChange={e => setDoForm({...doForm, qty: Number(e.target.value)})} />
+              </div>
+            </div>
+            <div className="flex gap-3 justify-end">
+              <button onClick={() => setShowDoModal(false)} className="px-6 py-3 text-slate-400 font-bold uppercase text-xs">Batal</button>
+              <button onClick={handleCreateDO} className="bg-blue-600 text-white px-8 py-3 rounded-2xl font-black uppercase text-xs shadow-lg shadow-blue-500/20">Simpan DO</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const QualityModule = ({ coaBatches, setCoaBatches, user, addLog }) => {
+  const [showModal, setShowModal] = useState(false);
+  const [formData, setFormData] = useState({ site: SITES[0], gcv: 4000, tm: 35 });
+
+  const handleCreate = () => {
+    const newCoa = {
+      id: 'COA-' + Math.random().toString(36).substr(2, 5).toUpperCase(),
+      ...formData,
+      status: 'DRAFT',
+      batch_date: new Date().toLocaleDateString(),
+      verified_by: '-'
+    };
+    setCoaBatches([...coaBatches, newCoa]);
+    addLog('DRAFT_COA', 'QUALITY', `Draft COA harian dibuat untuk ${formData.site}`);
+    setShowModal(false);
+  };
+
+  const handleFinalize = (id) => {
+    const confirmFinal = window.confirm("Finalisasi COA berdasarkan dokumen Surveyor Eksternal?");
+    if (!confirmFinal) return;
+
+    setCoaBatches(coaBatches.map(c => 
+      c.id === id ? { 
+        ...c, 
+        status: 'FINAL', 
+        verified_by: user.name,
+        finalized_at: new Date().toLocaleString(),
+        file_attached: true
+      } : c
+    ));
+    addLog('FINALIZE_COA', 'QUALITY', `COA ID ${id} difinalisasi oleh Pusat`);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-between items-center bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+        <div>
+          <h3 className="text-lg font-black text-slate-800 uppercase tracking-tight">Kontrol Kualitas (COA)</h3>
+          <p className="text-xs text-slate-500 italic">Verifikasi Daily Batch oleh COA Admin Jakarta</p>
+        </div>
+        {user.role === ROLES.SITE_OPS && (
+          <button onClick={() => setShowModal(true)} className="bg-blue-600 text-white px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest flex items-center gap-2 shadow-lg shadow-blue-500/20">
+            <Plus size={16} /> Input Draft Harian
+          </button>
+        )}
+      </div>
+
+      <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
+        <table className="w-full text-left">
+          <thead className="bg-slate-50 border-b border-slate-200 text-slate-400 uppercase text-[10px] font-black tracking-widest">
+            <tr>
+              <th className="px-6 py-5">Referensi Batch</th>
+              <th className="px-6 py-5">Lokasi PLTU</th>
+              <th className="px-6 py-5">Kualitas (GCV/TM)</th>
+              <th className="px-6 py-5">Status</th>
+              <th className="px-6 py-5 text-right">Verifikasi Pusat</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {coaBatches.map(c => (
+              <tr key={c.id} className="hover:bg-slate-50/50 transition-colors group">
+                <td className="px-6 py-5">
+                  <div className="font-black text-slate-800 group-hover:text-blue-600 transition-colors">{c.id}</div>
+                  <div className="text-[10px] text-slate-400 font-bold uppercase tracking-tighter">{c.batch_date}</div>
+                </td>
+                <td className="px-6 py-5 text-slate-600 text-xs font-black uppercase tracking-tight">{c.site}</td>
+                <td className="px-6 py-5">
+                  <div className="flex gap-4">
+                    <div className="text-xs font-bold text-slate-700"><span className="text-slate-400 text-[10px] font-black uppercase mr-1">GCV:</span>{c.gcv}</div>
+                    <div className="text-xs font-bold text-slate-700"><span className="text-slate-400 text-[10px] font-black uppercase mr-1">TM:</span>{c.tm}%</div>
+                  </div>
+                </td>
+                <td className="px-6 py-5">
+                  <span className={`px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest ${
+                    c.status === 'FINAL' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'
+                  }`}>
+                    {c.status}
+                  </span>
+                </td>
+                <td className="px-6 py-5 text-right">
+                  {c.status === 'DRAFT' && user.role === ROLES.COA_ADMIN ? (
+                    <button onClick={() => handleFinalize(c.id)} className="bg-orange-500 text-white px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center gap-2 ml-auto shadow-lg shadow-orange-500/20 transition-transform active:scale-95">
+                      <UploadCloud size={14} /> Finalize PDF
+                    </button>
+                  ) : (
+                    <div className="text-right">
+                      {c.status === 'FINAL' ? (
+                        <div className="flex flex-col items-end">
+                           <div className="text-[10px] font-black text-green-600 uppercase flex items-center gap-1">
+                             <FileCheck size={12}/> Verified & Uploaded
+                           </div>
+                           <div className="text-[9px] text-slate-400 font-bold italic">Oleh {c.verified_by}</div>
+                        </div>
+                      ) : (
+                        <span className="text-[10px] font-bold text-slate-300 italic">Menunggu Pusat</span>
+                      )}
+                    </div>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {coaBatches.length === 0 && <EmptyState text="Belum ada data kualitas yang tercatat." />}
+      </div>
+
+      {showModal && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-3xl w-full max-w-md p-8 shadow-2xl">
+            <h3 className="text-xl font-black text-slate-800 tracking-tight uppercase mb-6 flex items-center gap-2">
+              <FlaskConical size={20} className="text-blue-500" />
+              Input Hasil Lapangan
+            </h3>
+            <div className="space-y-4 mb-6">
+              <div>
+                <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">PLTU Lokasi</label>
+                <select className="w-full p-4 bg-slate-50 border border-slate-200 rounded-2xl outline-none font-bold" onChange={e => setFormData({...formData, site: e.target.value})}>
+                   {SITES.map(s => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">GCV (kcal/kg)</label>
+                  <input type="number" className="w-full p-4 bg-slate-50 border border-slate-200 rounded-2xl outline-none font-bold" onChange={e => setFormData({...formData, gcv: Number(e.target.value)})} placeholder="4200" />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">TM (%)</label>
+                  <input type="number" className="w-full p-4 bg-slate-50 border border-slate-200 rounded-2xl outline-none font-bold" onChange={e => setFormData({...formData, tm: Number(e.target.value)})} placeholder="35" />
+                </div>
+              </div>
+            </div>
+            <div className="flex gap-3 justify-end">
+              <button onClick={() => setShowModal(false)} className="px-6 py-3 text-slate-400 font-bold uppercase text-xs">Batal</button>
+              <button onClick={handleCreate} className="bg-blue-600 text-white px-8 py-3 rounded-2xl font-black uppercase text-xs shadow-lg shadow-blue-500/20">Submit ke Pusat</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const BillingModule = ({ basts, coaBatches, arInvoices, setArInvoices, contracts, user, addLog }) => {
+  // --- ENGINE PENYESUAIAN HARGA (PRICING ADJUSTMENT ENGINE) ---
+  const calculatePricing = (bast, coa, contract) => {
+    const ver = contract.versions[contract.versions.length - 1]; // Gunakan versi terbaru
+    
+    // GCV Adjustment
+    const deltaGcv = coa.gcv - ver.gcv_target;
+    const adjGcv = deltaGcv * ver.k_gcv;
+    
+    // TM Adjustment (TM naik = Harga turun, maka dikali -1)
+    const deltaTm = coa.tm - ver.tm_target;
+    const adjTm = -deltaTm * ver.k_tm;
+
+    let adjTotal = adjGcv + adjTm;
+    
+    // Terapkan Capping (Batas Atas/Bawah)
+    adjTotal = Math.min(Math.max(adjTotal, -ver.adj_cap_down), ver.adj_cap_up);
+    
+    // Final Unit Price (dengan Floor Price)
+    const finalUnitPrice = Math.max(ver.base_price + adjTotal, ver.penalty_floor_price);
+    const totalAmount = finalUnitPrice * bast.qty;
+
+    return {
+      base_price: ver.base_price,
+      final_unit_price: finalUnitPrice,
+      total_amount: totalAmount,
+      calc_details: { deltaGcv, adjGcv, deltaTm, adjTm, adjTotal }
+    };
+  };
+
+  const handleGenerateInvoice = (bast) => {
+    // Cari COA yang sesuai dengan Site & Tanggal (Simulasi matching)
+    const coa = coaBatches.find(c => c.site === bast.site && c.status === 'FINAL');
+    const contract = contracts.find(c => c.status === 'APPROVED');
+
+    if (!coa) {
+      alert("❌ POSTING BLOCKED: Data Kualitas (COA) belum tersedia atau belum di-Finalisasi oleh Admin Pusat.");
+      return;
+    }
+
+    const priceData = calculatePricing(bast, coa, contract);
+
+    const newInv = {
+      id: 'INV-' + Date.now().toString().slice(-4),
+      bast_id: bast.id,
+      supplier: contract.supplier,
+      qty: bast.qty,
+      status: 'DRAFT',
+      date: new Date().toLocaleDateString(),
+      ...priceData
+    };
+
+    setArInvoices([...arInvoices, newInv]);
+    addLog('GENERATE_INVOICE', 'FINANCE', `Draft Invoice Dibuat: ${newInv.id} berbasis BAST ${bast.id}`);
+  };
+
+  const handlePostInvoice = (id) => {
+    setArInvoices(arInvoices.map(i => i.id === id ? {...i, status: 'POSTED'} : i));
+    addLog('POST_INVOICE', 'FINANCE', `Invoice ${id} resmi di-POST ke Buku Besar Sub-Ledger`);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-white rounded-3xl shadow-sm border border-slate-200 p-8">
+        <div className="flex justify-between items-center mb-6">
+          <h3 className="text-lg font-black text-slate-800 uppercase tracking-tight">Antrian Penagihan (Billing Queue)</h3>
+          <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
+            <AlertCircle size={14} className="text-orange-500"/> Alur: BAST Approved → COA Final
+          </span>
+        </div>
+        <div className="grid gap-4">
+          {basts.filter(b => b.status === 'APPROVED' && !arInvoices.find(inv => inv.bast_id === b.id)).map(b => (
+            <div key={b.id} className="flex justify-between items-center p-6 bg-slate-50 rounded-2xl border border-slate-100 group hover:border-blue-200 transition-colors">
+               <div className="flex items-center gap-5">
+                 <div className="w-12 h-12 bg-white rounded-xl flex items-center justify-center text-slate-400 group-hover:text-blue-600 transition-colors shadow-sm">
+                    <Receipt size={24} />
+                 </div>
+                 <div>
+                   <div className="font-black text-slate-800 tracking-tight">BAST Reference: {b.id}</div>
+                   <div className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">{b.site} • {b.qty} MT</div>
+                 </div>
+               </div>
+               {user.role === ROLES.FINANCE_AR && (
+                 <button onClick={() => handleGenerateInvoice(b)} className="bg-blue-600 text-white px-6 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest flex items-center gap-2 shadow-lg shadow-blue-500/20 active:scale-95 transition-all">
+                   <Plus size={14} /> Proses Penagihan
+                 </button>
+               )}
+            </div>
+          ))}
+          {basts.filter(b => b.status === 'APPROVED' && !arInvoices.find(inv => inv.bast_id === b.id)).length === 0 && (
+            <div className="text-center py-10 text-slate-400 italic text-sm border-2 border-dashed rounded-3xl">Tidak ada BAST baru yang siap ditagih.</div>
+          )}
+        </div>
+      </div>
+
+      <div className="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden">
+        <div className="p-8 border-b border-slate-100">
+          <h3 className="font-black text-slate-800 uppercase tracking-tight flex items-center gap-2">
+            <Database size={18} className="text-blue-500" />
+            Buku Pembantu Piutang (AR Sub-Ledger)
+          </h3>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left">
+            <thead className="bg-slate-50/50 border-b border-slate-200 text-slate-400 uppercase text-[10px] font-black tracking-widest">
+              <tr>
+                <th className="px-6 py-5 tracking-tighter">Invoice #</th>
+                <th className="px-6 py-5">Kuantitas</th>
+                <th className="px-6 py-5">Harga Unit (Adj)</th>
+                <th className="px-6 py-5">Total Piutang</th>
+                <th className="px-6 py-5">Status</th>
+                <th className="px-6 py-5 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-50">
+              {arInvoices.map(inv => (
+                <tr key={inv.id} className="hover:bg-blue-50/30 transition-colors group">
+                  <td className="px-6 py-5">
+                    <div className="font-black text-slate-800 tracking-tight">{inv.id}</div>
+                    <div className="text-[9px] text-slate-400 font-bold uppercase">BAST: {inv.bast_id}</div>
+                  </td>
+                  <td className="px-6 py-5 font-black text-slate-700">{inv.qty} MT</td>
+                  <td className="px-6 py-5">
+                    <div className="text-blue-600 font-black">Rp {inv.final_unit_price.toLocaleString()}</div>
+                    <div className="text-[9px] text-slate-400 font-bold uppercase tracking-tighter italic">Base: Rp {inv.base_price.toLocaleString()}</div>
+                  </td>
+                  <td className="px-6 py-5">
+                    <div className="text-slate-900 font-black tracking-tighter">Rp {inv.total_amount.toLocaleString()}</div>
+                  </td>
+                  <td className="px-6 py-5">
+                    <span className={`px-4 py-1.5 rounded-full text-[9px] font-black uppercase tracking-widest shadow-sm ${
+                      inv.status === 'POSTED' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'
+                    }`}>
+                      {inv.status}
+                    </span>
+                  </td>
+                  <td className="px-6 py-5 text-right">
+                    <div className="flex items-center justify-end gap-3">
+                      {inv.status === 'DRAFT' && user.role === ROLES.FINANCE_AR && (
+                        <button onClick={() => handlePostInvoice(inv.id)} className="bg-slate-900 text-white px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-800">Post Ledger</button>
+                      )}
+                      <button className="text-slate-400 hover:text-blue-600 p-2 transition-colors"><Download size={18} /></button>
+                      <button className="text-slate-400 hover:text-slate-600 p-2"><Eye size={18} /></button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {arInvoices.length === 0 && <div className="p-20 text-center text-slate-300 italic font-medium">Buku piutang masih kosong.</div>}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const AdminPanel = ({ auditLogs, user }) => (
+  <div className="space-y-6">
+    <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm">
+      <h3 className="text-xl font-black text-slate-800 uppercase tracking-tight mb-6">Audit Trail & Keamanan</h3>
+      <div className="divide-y divide-slate-100">
+        {auditLogs.map(log => (
+          <div key={log.id} className="py-4 flex justify-between items-center group">
+            <div className="flex gap-4">
+               <div className="w-10 h-10 bg-slate-50 rounded-xl flex items-center justify-center text-slate-400 group-hover:bg-blue-50 group-hover:text-blue-500 transition-all">
+                  <Clock size={16}/>
+               </div>
+               <div>
+                 <div className="text-xs font-black text-slate-800 uppercase tracking-widest">{log.action}</div>
+                 <div className="text-xs text-slate-500 font-medium">{log.details}</div>
+               </div>
+            </div>
+            <div className="text-right">
+              <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">{log.timestamp}</div>
+              <div className="text-[10px] font-black text-blue-600 uppercase tracking-widest px-2 py-0.5 bg-blue-50 rounded-full inline-block">{log.user}</div>
+            </div>
+          </div>
+        ))}
+        {auditLogs.length === 0 && <div className="py-10 text-center text-slate-400 italic">Belum ada log tercatat.</div>}
+      </div>
+    </div>
+  </div>
+);
+
+// --- HELPERS ---
+
+const StatCard = ({ title, value, icon }) => (
+  <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 flex items-center gap-5 hover:shadow-xl hover:shadow-slate-200/50 transition-all duration-300">
+    <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 group-hover:scale-110 transition-transform">{icon}</div>
+    <div>
+      <div className="text-slate-400 text-[10px] font-black uppercase tracking-widest mb-1">{title}</div>
+      <div className="text-2xl font-black text-slate-800 tracking-tight">{value}</div>
+    </div>
+  </div>
+);
+
+const DetailItem = ({ label, value, icon }) => (
+  <div className="flex gap-3">
+    {icon && <div className="mt-1 text-slate-300">{icon}</div>}
+    <div>
+      <div className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-0.5">{label}</div>
+      <div className="text-sm font-bold text-slate-700 tracking-tight">{value}</div>
+    </div>
+  </div>
+);
+
+const TabButton = ({ label, active, onClick }) => (
+  <button
+    onClick={onClick}
+    className={`pb-4 px-4 font-black text-xs uppercase tracking-widest transition-all whitespace-nowrap ${
+      active ? 'border-b-4 border-blue-600 text-blue-600' : 'text-slate-400 hover:text-slate-600'
+    }`}
+  >
+    {label}
+  </button>
+);
+
+const EmptyState = ({ text }) => (
+  <div className="bg-white p-12 text-center rounded-2xl border-2 border-dashed border-slate-100">
+    <Database size={40} className="mx-auto text-slate-100 mb-4" />
+    <p className="text-slate-400 text-sm font-medium italic">{text}</p>
+  </div>
+);
+
+export default App;
